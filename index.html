@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101827">
+  <meta name="description" content="A lightweight Google Calendar and Google Tasks dashboard for an old Android phone.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>My Google Dashboard</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#131e30;--panel2:#1a2940;--text:#edf3fc;--muted:#9aabc2;--line:#293951;--blue:#8ab4f8;--green:#81c995;--red:#f28b82}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 Arial,Helvetica,sans-serif}
+    header{padding:18px 16px 14px;background:#101827;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+    h1{font-size:20px;margin:0;font-weight:700}
+    .sub{color:var(--muted);font-size:12px;margin-top:3px}
+    button,input{font:inherit}
+    button{border:0;border-radius:10px;padding:10px 13px;background:var(--blue);color:#102039;font-weight:700;cursor:pointer}
+    button.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+    button:disabled{opacity:.5;cursor:default}
+    main{max-width:760px;margin:0 auto;padding:16px;display:grid;gap:15px}
+    .hero{padding:18px;border-radius:16px;background:linear-gradient(135deg,#1c3556,#17243a);border:1px solid #2a4669}
+    #clock{font-size:38px;font-weight:700;letter-spacing:-1px}
+    #today{color:#c4d5eb;font-size:14px}
+    .status{font-size:12px;color:var(--muted);margin-top:8px}
+    .status.ok{color:var(--green)} .status.err{color:var(--red)}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:15px}
+    .sectionhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+    h2{font-size:17px;margin:0}
+    .tag{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:4px 8px;border-radius:20px}
+    .event,.task{padding:11px 0;border-top:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+    .event:first-of-type,.task:first-of-type{border-top:0}
+    .time{min-width:66px;color:var(--blue);font-size:13px;font-weight:700}
+    .itemtitle{font-weight:600;overflow-wrap:anywhere}
+    .detail{font-size:12px;color:var(--muted);margin-top:3px}
+    .empty{color:var(--muted);font-size:13px;padding:8px 0}
+    .task input{width:20px;height:20px;margin:1px 0 0;accent-color:#8ab4f8;flex:none}
+    .task.done .itemtitle{text-decoration:line-through;color:var(--muted)}
+    .addrow{display:flex;gap:8px;margin-top:12px}
+    .addrow input,.config input{min-width:0;flex:1;background:#0c1626;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px}
+    .config{display:none}
+    .config.show{display:block}
+    .config p{font-size:13px;color:var(--muted);margin:7px 0 12px}
+    .config label{font-size:12px;color:var(--muted);display:block;margin-bottom:6px}
+    .actions{display:flex;gap:8px;flex-wrap:wrap}
+    footer{text-align:center;color:var(--muted);font-size:11px;padding:4px 16px 24px}
+    a{color:var(--blue)}
+    @media(min-width:650px){main{grid-template-columns:1fr 1fr}.hero,.config,.wide{grid-column:1/-1}}
+  </style>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div><h1>My Google Dashboard</h1><div class="sub">Calendar and Tasks in one place</div></div>
+    <div class="actions">
+      <button id="connectBtn">Connect Google</button>
+      <button id="refreshBtn" class="secondary" hidden>Refresh</button>
+    </div>
+  </div>
+</header>
+<main>
+  <section class="hero wide">
+    <div id="clock">--:--</div>
+    <div id="today">Loading date…</div>
+    <div id="status" class="status">Not connected yet.</div>
+  </section>
+
+  <section class="card">
+    <div class="sectionhead"><h2>Upcoming calendar</h2><span class="tag">Next 7 days</span></div>
+    <div id="events"><div class="empty">Connect your Google account to load events.</div></div>
+  </section>
+
+  <section class="card">
+    <div class="sectionhead"><h2>Google Tasks</h2><span class="tag" id="taskCount">To do</span></div>
+    <div id="tasks"><div class="empty">Connect your Google account to load tasks.</div></div>
+    <form class="addrow" id="addTaskForm">
+      <input id="newTask" type="text" maxlength="200" placeholder="Add a task…" aria-label="New task">
+      <button type="submit">Add</button>
+    </form>
+  </section>
+
+  <section class="card config wide" id="configPanel">
+    <h2>Google connection setup</h2>
+    <p>Enter the Google OAuth Client ID created for this dashboard. It is an application identifier, not your password. Your Google password is never entered here.</p>
+    <label for="clientId">OAuth Client ID</label>
+    <input id="clientId" type="text" placeholder="1234567890-abc.apps.googleusercontent.com" autocomplete="off">
+    <div class="actions" style="margin-top:10px">
+      <button id="saveClient">Save Client ID</button>
+      <button id="hideConfig" class="secondary" type="button">Close</button>
+    </div>
+    <p>For setup instructions, open the included README. This app needs to be hosted on HTTPS (or localhost during development), and its exact website origin must be added to your Google OAuth client.</p>
+  </section>
+
+  <section class="card wide">
+    <div class="sectionhead"><h2>Device settings</h2><span class="tag">Vivo Y13L</span></div>
+    <div class="actions">
+      <button class="secondary" id="settingsBtn">Connection settings</button>
+      <button class="secondary" id="signOutBtn">Disconnect</button>
+    </div>
+    <p class="detail">Tip: keep the phone plugged in, set screen timeout to the longest option, and add this website to the home screen.</p>
+  </section>
+</main>
+<footer>Google data is requested directly from Google APIs. This dashboard does not store your Google password.</footer>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const CLIENT_KEY = "vivo_dashboard_client_id";
+  const SCOPES = "https://www.googleapis.com/auth/calendar.events.readonly https://www.googleapis.com/auth/tasks";
+  let tokenClient = null;
+  let accessToken = null;
+  let tokenExpiry = 0;
+  let taskLists = [];
+
+  function status(message, kind="") {
+    $("status").textContent = message;
+    $("status").className = "status " + kind;
+  }
+  function tick() {
+    const now = new Date();
+    $("clock").textContent = now.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+    $("today").textContent = now.toLocaleDateString([], {weekday:"long", day:"numeric", month:"long", year:"numeric"});
+  }
+  tick(); setInterval(tick, 30000);
+
+  function getClientId(){ return localStorage.getItem(CLIENT_KEY) || ""; }
+  function showConfig(){ $("configPanel").classList.add("show"); $("clientId").value=getClientId(); }
+  function hideConfig(){ $("configPanel").classList.remove("show"); }
+  $("settingsBtn").addEventListener("click", showConfig);
+  $("hideConfig").addEventListener("click", hideConfig);
+  $("saveClient").addEventListener("click", () => {
+    const value=$("clientId").value.trim();
+    if(!value.endsWith(".apps.googleusercontent.com")) { status("That does not look like a Google OAuth Client ID.","err"); return; }
+    localStorage.setItem(CLIENT_KEY,value);
+    hideConfig(); status("Client ID saved. Tap Connect Google.","ok");
+  });
+
+  function initGoogle() {
+    const clientId=getClientId();
+    if(!clientId){ showConfig(); status("Add your Google OAuth Client ID in connection settings."); return false; }
+    if(!window.google?.accounts?.oauth2){ status("Google sign-in is still loading. Try again in a moment."); return false; }
+    tokenClient=google.accounts.oauth2.initTokenClient({
+      client_id:clientId, scope:SCOPES,
+      callback: async response => {
+        if(response.error){ status("Google sign-in failed: "+response.error,"err"); return; }
+        accessToken=response.access_token;
+        tokenExpiry=Date.now()+(Number(response.expires_in||3600)*1000);
+        $("connectBtn").hidden=true; $("refreshBtn").hidden=false;
+        status("Connected to Google. Loading your information…","ok");
+        await loadAll();
+      }
+    });
+    return true;
+  }
+  $("connectBtn").addEventListener("click", () => {
+    if(!initGoogle()) return;
+    tokenClient.requestAccessToken({prompt:"consent"});
+  });
+  $("refreshBtn").addEventListener("click", async () => {
+    if(!accessToken || Date.now()>tokenExpiry-60000){ if(initGoogle()) tokenClient.requestAccessToken({prompt:""}); }
+    else await loadAll();
+  });
+  $("signOutBtn").addEventListener("click", () => {
+    if(accessToken && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(accessToken,()=>{});
+    accessToken=null; tokenExpiry=0; $("connectBtn").hidden=false; $("refreshBtn").hidden=true;
+    $("events").innerHTML='<div class="empty">Disconnected.</div>';
+    $("tasks").innerHTML='<div class="empty">Disconnected.</div>';
+    status("Disconnected from Google.");
+  });
+
+  async function api(url, options={}) {
+    if(!accessToken || Date.now()>tokenExpiry-30000) throw new Error("Your Google session expired. Tap Connect Google again.");
+    const response=await fetch(url,{...options,headers:{Authorization:"Bearer "+accessToken,"Content-Type":"application/json",...(options.headers||{})}});
+    if(!response.ok){
+      let message="Google API error "+response.status;
+      try{const data=await response.json();message=data.error?.message||message;}catch{}
+      throw new Error(message);
+    }
+    if(response.status===204) return {};
+    return response.json();
+  }
+  function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+  function eventDate(event){
+    const raw=event.start?.dateTime||event.start?.date;
+    if(!raw) return {day:"",time:""};
+    const d=new Date(raw);
+    if(event.start?.date) return {day:d.toLocaleDateString([],{weekday:"short",day:"numeric",month:"short",timeZone:"UTC"}),time:"All day"};
+    return {day:d.toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"}),time:d.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})};
+  }
+  async function loadEvents(){
+    const now=new Date(), end=new Date(now.getTime()+7*86400000);
+    const params=new URLSearchParams({timeMin:now.toISOString(),timeMax:end.toISOString(),singleEvents:"true",orderBy:"startTime",maxResults:"50"});
+    const data=await api("https://www.googleapis.com/calendar/v3/calendars/primary/events?"+params);
+    const events=data.items||[];
+    if(!events.length){$("events").innerHTML='<div class="empty">No upcoming events in the next 7 days.</div>';return;}
+    $("events").innerHTML=events.map(e=>{
+      const d=eventDate(e);
+      return `<div class="event"><div class="time">${escapeHtml(d.time)}</div><div><div class="itemtitle">${escapeHtml(e.summary||"(No title)")}</div><div class="detail">${escapeHtml(d.day)}${e.location?" · "+escapeHtml(e.location):""}</div></div></div>`;
+    }).join("");
+  }
+  async function loadTasks(){
+    const lists=await api("https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=100");
+    taskLists=lists.items||[];
+    const all=[];
+    for(const list of taskLists){
+      const params=new URLSearchParams({maxResults:"100",showCompleted:"false",showHidden:"false"});
+      const result=await api("https://tasks.googleapis.com/tasks/v1/lists/"+encodeURIComponent(list.id)+"/tasks?"+params);
+      (result.items||[]).forEach(task=>all.push({...task,listId:list.id,listTitle:list.title}));
+    }
+    all.sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"));
+    $("taskCount").textContent=all.length+" remaining";
+    if(!all.length){$("tasks").innerHTML='<div class="empty">No unfinished tasks. You are all caught up.</div>';return;}
+    $("tasks").innerHTML=all.map(t=>`<div class="task" data-task="${escapeHtml(t.id)}" data-list="${escapeHtml(t.listId)}"><input type="checkbox" aria-label="Complete task"><div><div class="itemtitle">${escapeHtml(t.title||"(Untitled task)")}</div><div class="detail">${escapeHtml(t.listTitle)}${t.due?" · Due "+escapeHtml(new Date(t.due).toLocaleDateString()):""}</div></div></div>`).join("");
+    document.querySelectorAll(".task input").forEach(box=>box.addEventListener("change",async e=>{
+      const row=e.target.closest(".task"); e.target.disabled=true;
+      try{
+        const listId=row.dataset.list, taskId=row.dataset.task;
+        const task=await api("https://tasks.googleapis.com/tasks/v1/lists/"+encodeURIComponent(listId)+"/tasks/"+encodeURIComponent(taskId));
+        task.status="completed"; task.completed=new Date().toISOString();
+        await api("https://tasks.googleapis.com/tasks/v1/lists/"+encodeURIComponent(listId)+"/tasks/"+encodeURIComponent(taskId),{method:"PUT",body:JSON.stringify(task)});
+        await loadTasks();
+      }catch(err){e.target.checked=false;e.target.disabled=false;status(err.message,"err");}
+    }));
+  }
+  async function loadAll(){
+    try{await Promise.all([loadEvents(),loadTasks()]);status("Synced with your Google account.","ok");}
+    catch(err){status(err.message,"err");}
+  }
+  $("addTaskForm").addEventListener("submit",async e=>{
+    e.preventDefault(); const title=$("newTask").value.trim(); if(!title)return;
+    if(!accessToken){status("Connect Google before adding tasks.","err");return;}
+    try{
+      if(!taskLists.length){const data=await api("https://tasks.googleapis.com/tasks/v1/users/@me/lists?maxResults=100");taskLists=data.items||[];}
+      if(!taskLists.length) throw new Error("No Google Tasks list was found in your account.");
+      const list=taskLists.find(x=>x.title==="My Tasks")||taskLists[0];
+      await api("https://tasks.googleapis.com/tasks/v1/lists/"+encodeURIComponent(list.id)+"/tasks",{method:"POST",body:JSON.stringify({title})});
+      $("newTask").value=""; await loadTasks(); status("Task added to Google Tasks.","ok");
+    }catch(err){status(err.message,"err");}
+  });
+
+  // Refresh periodically while the page is open. Access tokens are held only in memory.
+  setInterval(()=>{if(accessToken && Date.now()<tokenExpiry-60000) loadAll();},5*60*1000);
+  if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  if(getClientId()) status("Ready. Tap Connect Google to sign in.");
+  else showConfig();
+})();
+</script>
+</body>
+</html>
